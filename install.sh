@@ -24,12 +24,18 @@ cd "$SCRIPT_DIR"
 echo -e "${D}📁 Carpeta del proyecto: ${SCRIPT_DIR}${NC}"
 echo ""
 
+# === APT: forzar IPv4 ===
+# En algunas redes la conexión IPv6 a los repositorios de Ubuntu se queda
+# colgada ("Esperando las cabeceras"). Forzar IPv4 evita esas esperas.
+# Se aplica solo a los comandos de este script; no cambia la configuración del sistema.
+apt_cmd() { sudo apt -o Acquire::ForceIPv4=true "$@"; }
+
 # === 1. DETECTAR PYTHON ===
 echo -e "${YELLOW}▶ Verificando Python...${NC}"
 if ! command -v python3 &> /dev/null; then
     echo -e "${RED}✗ Python3 no instalado.${NC}"
     echo -e "${YELLOW}  Instalando...${NC}"
-    sudo apt update && sudo apt install -y python3 python3-pip python3-venv
+    apt_cmd update && apt_cmd install -y python3 python3-pip python3-venv
 else
     echo -e "${GREEN}✓ Python3 encontrado: $(python3 --version)${NC}"
 fi
@@ -48,15 +54,15 @@ if ! venv_ok; then
     echo -e "${YELLOW}⚠ Módulo venv no disponible. Instalando...${NC}"
     
     # Intentar instalar la versión específica de Python
-    if ! sudo apt install -y python${PYTHON_VERSION}-venv 2>/dev/null; then
+    if ! apt_cmd install -y python${PYTHON_VERSION}-venv 2>/dev/null; then
         echo -e "${YELLOW}  Versión específica no encontrada, intentando python3-venv...${NC}"
-        sudo apt install -y python3-venv
+        apt_cmd install -y python3-venv
     fi
     
     # Si aún falla, instalar python3-full (para Ubuntu 24.04+)
     if ! venv_ok; then
         echo -e "${YELLOW}  Instalando python3-full...${NC}"
-        sudo apt install -y python3-full
+        apt_cmd install -y python3-full
     fi
     
     # Verificar que se instaló correctamente
@@ -74,7 +80,7 @@ echo -e "${GREEN}✓ Módulo venv disponible${NC}"
 echo -e "\n${YELLOW}▶ Verificando pip...${NC}"
 if ! command -v pip3 &> /dev/null; then
     echo -e "${YELLOW}  Instalando pip...${NC}"
-    sudo apt install -y python3-pip
+    apt_cmd install -y python3-pip
 fi
 echo -e "${GREEN}✓ pip3 disponible${NC}"
 
@@ -89,13 +95,13 @@ fi
 if ! python3 -m venv venv; then
     rm -rf venv
     echo -e "${YELLOW}  Error al crear venv. Instalando python${PYTHON_VERSION}-venv y reintentando...${NC}"
-    sudo apt install -y "python${PYTHON_VERSION}-venv" || sudo apt install -y python3-venv || true
+    apt_cmd install -y "python${PYTHON_VERSION}-venv" || apt_cmd install -y python3-venv || true
 
     if ! python3 -m venv venv; then
         rm -rf venv
         # Fallback: virtualenv desde apt (pip --user está bloqueado por PEP 668)
         echo -e "${YELLOW}  Intentando con virtualenv (paquete del sistema)...${NC}"
-        sudo apt install -y python3-virtualenv && python3 -m virtualenv venv || true
+        apt_cmd install -y python3-virtualenv && python3 -m virtualenv venv || true
     fi
 
     if [ ! -f "venv/bin/activate" ]; then
@@ -141,7 +147,7 @@ else
     read -r instalar_fps
     if [[ $instalar_fps == "s" || $instalar_fps == "S" ]]; then
         if command -v apt &> /dev/null; then
-            sudo apt install -y mangohud || true
+            apt_cmd install -y mangohud || true
         elif command -v dnf &> /dev/null; then
             sudo dnf install -y mangohud || true
         elif command -v pacman &> /dev/null; then
