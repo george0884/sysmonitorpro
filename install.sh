@@ -41,8 +41,10 @@ echo -e "${D}  Versión detectada: Python ${PYTHON_VERSION}${NC}"
 # === 2. VERIFICAR/INSTALAR VENV (SOLUCIÓN PARA PYTHON 3.14+) ===
 echo -e "\n${YELLOW}▶ Verificando módulo venv...${NC}"
 
-# Probar si venv funciona
-if ! python3 -c "import venv" 2>/dev/null; then
+# Probar si venv funciona (en Debian/Ubuntu "import venv" funciona aunque falte
+# el paquete pythonX.Y-venv; lo que falta realmente es ensurepip)
+venv_ok() { python3 -c "import venv, ensurepip" 2>/dev/null; }
+if ! venv_ok; then
     echo -e "${YELLOW}⚠ Módulo venv no disponible. Instalando...${NC}"
     
     # Intentar instalar la versión específica de Python
@@ -52,13 +54,13 @@ if ! python3 -c "import venv" 2>/dev/null; then
     fi
     
     # Si aún falla, instalar python3-full (para Ubuntu 24.04+)
-    if ! python3 -c "import venv" 2>/dev/null; then
+    if ! venv_ok; then
         echo -e "${YELLOW}  Instalando python3-full...${NC}"
         sudo apt install -y python3-full
     fi
     
     # Verificar que se instaló correctamente
-    if ! python3 -c "import venv" 2>/dev/null; then
+    if ! venv_ok; then
         echo -e "${RED}✗ Error: No se pudo instalar el módulo venv${NC}"
         echo -e "${YELLOW}  Solución manual:${NC}"
         echo "    sudo apt install python${PYTHON_VERSION}-venv"
@@ -84,16 +86,23 @@ if [ -d "venv" ]; then
 fi
 
 # Crear entorno virtual con manejo de errores
-if ! python3 -m venv venv 2>/dev/null; then
-    echo -e "${YELLOW}  Error al crear venv. Intentando con virtualenv...${NC}"
-    pip3 install --user virtualenv
-    ~/.local/bin/virtualenv venv
-    
+if ! python3 -m venv venv; then
+    rm -rf venv
+    echo -e "${YELLOW}  Error al crear venv. Instalando python${PYTHON_VERSION}-venv y reintentando...${NC}"
+    sudo apt install -y "python${PYTHON_VERSION}-venv" || sudo apt install -y python3-venv || true
+
+    if ! python3 -m venv venv; then
+        rm -rf venv
+        # Fallback: virtualenv desde apt (pip --user está bloqueado por PEP 668)
+        echo -e "${YELLOW}  Intentando con virtualenv (paquete del sistema)...${NC}"
+        sudo apt install -y python3-virtualenv && python3 -m virtualenv venv || true
+    fi
+
     if [ ! -f "venv/bin/activate" ]; then
         echo -e "${RED}✗ Error: No se pudo crear el entorno virtual${NC}"
-        echo -e "${YELLOW}  Solución alternativa: instalar manualmente${NC}"
-        echo "    sudo apt install python3-venv"
-        echo "    sudo apt install python3-full"
+        echo -e "${YELLOW}  Solución manual:${NC}"
+        echo "    sudo apt install python${PYTHON_VERSION}-venv"
+        echo "    ./install.sh"
         exit 1
     fi
 fi
